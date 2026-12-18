@@ -1,9 +1,5 @@
 """Joybibiq integration lifecycle."""
 from datetime import timedelta
-from bleak import BleakClient
-from homeassistant.components import bluetooth
-from homeassistant.const import CONF_ADDRESS
-from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 import logging
 from .const import DOMAIN, PLATFORMS
 from .transport import Transport
@@ -11,6 +7,10 @@ from .transport import Transport
 LOGGER = logging.getLogger(__name__)
 
 async def async_setup_entry(hass, entry):
+    from bleak import BleakClient
+    from homeassistant.components import bluetooth
+    from homeassistant.const import CONF_ADDRESS
+    from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
     address = entry.data[CONF_ADDRESS]
     def factory(callback):
         device = bluetooth.async_ble_device_from_address(hass, address, connectable=True)

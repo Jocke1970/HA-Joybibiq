@@ -49,3 +49,21 @@ class TransportTests(unittest.IsolatedAsyncioTestCase):
             await transport.stop()
         self.assertFalse(client.is_connected)
         self.assertFalse(transport.state.connected)
+
+    async def test_silent_session(self):
+        class Silent(FakeClient):
+            async def start_notify(self, uuid, callback):
+                pass
+        client = Silent()
+        transport = Transport(lambda callback: client, silence_timeout=.02)
+        await transport.start()
+        try:
+            for _ in range(100):
+                if transport.state.last_error:
+                    break
+                await asyncio.sleep(.005)
+            self.assertEqual(transport.state.last_error, "TimeoutError")
+            self.assertFalse(transport.probe_available)
+            self.assertEqual(transport.state.sessions, 1)
+        finally:
+            await transport.stop()

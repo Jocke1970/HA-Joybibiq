@@ -1,0 +1,43 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Joybibiq thermometer",
+        "data": {
+          "address": "Bluetooth address"
+        }
+      },
+      "bluetooth_confirm": {
+        "title": "Discovered Joybibiq",
+        "description": "Add the discovered thermometer?"
+      }
+    },
+    "abort": {
+      "already_configured": "Device already configured"
+    },
+    "error": {
+      "invalid_address": "Invalid Bluetooth address"
+    }
+  },
+  "entity": {
+    "sensor": {
+      "probe_temperature": {
+        "name": "Probe temperature"
+      },
+      "target_temperature": {
+        "name": "Target temperature"
+      },
+      "temperature_unit": {
+        "name": "Display temperature unit"
+      },
+      "invalid_frames": {
+        "name": "Invalid frames"
+      }
+    },
+    "binary_sensor": {
+      "connected": {
+        "name": "Bluetooth connected"
+      }
+    }
+  }
+}

@@ -23,12 +23,18 @@ class Snapshot:
     base_at: float | None = None
     connected: bool = False
     invalid_frames: int = 0
+    valid_frames: int = 0
+    connection_attempts: int = 0
+    sessions: int = 0
+    last_valid_at: float | None = None
+    last_error: str | None = None
 
 class Transport:
-    def __init__(self, client_factory, *, stale_after=15.0, clock=time.monotonic):
+    def __init__(self, client_factory, *, stale_after=15.0, clock=time.monotonic, silence_timeout=45.0):
         self.factory = client_factory
         self.stale_after = stale_after
         self.clock = clock
+        self.silence_timeout = silence_timeout
         self.state = Snapshot()
         self._stop = asyncio.Event()
         self._task = None
@@ -52,6 +58,8 @@ class Transport:
         except ValueError:
             self.state.invalid_frames += 1
             return
+        self.state.valid_frames += 1
+        self.state.last_valid_at = self.clock()
         if isinstance(packet, ProbeData):
             self.state.probe = packet
             self.state.probe_at = self.clock()
@@ -86,19 +94,31 @@ class Transport:
             subscribed = False
             started = self.clock()
             try:
+                self.state.connection_attempts += 1
                 client = self.factory(on_disconnect)
                 await asyncio.wait_for(client.connect(), 20)
                 self.state.probe_at = self.state.base_at = None
+                self.state.last_valid_at = None
                 self.state.connected = True
                 def notify(sender, data, event=disconnected):
                     if not event.is_set():
                         self.notification(sender, data)
                 await asyncio.wait_for(client.start_notify(NOTIFY_UUID, notify), 10)
                 subscribed = True
-                await disconnected.wait()
+                self.state.sessions += 1
+                self.state.last_error = None
+                subscribed_at = self.clock()
+                while not disconnected.is_set():
+                    try:
+                        await asyncio.wait_for(disconnected.wait(), min(5.0, self.silence_timeout))
+                    except asyncio.TimeoutError:
+                        last = self.state.last_valid_at
+                        if self.clock() - (last if last is not None else subscribed_at) >= self.silence_timeout:
+                            raise TimeoutError('No valid notifications')
             except asyncio.CancelledError:
                 raise
-            except Exception:
+            except Exception as err:
+                self.state.last_error = type(err).__name__
                 LOGGER.debug("BLE session failed", exc_info=True)
             finally:
                 disconnected.set()

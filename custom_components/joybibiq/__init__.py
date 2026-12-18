@@ -8,6 +8,8 @@ LOGGER = logging.getLogger(__name__)
 
 async def async_setup_entry(hass, entry):
     from .ha_adapter import client_factory
+    from .assets import async_register_card
+    await async_register_card(hass)
     from homeassistant.const import CONF_ADDRESS
     from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
     address = entry.data[CONF_ADDRESS]

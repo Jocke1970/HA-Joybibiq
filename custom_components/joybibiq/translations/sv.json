@@ -32,6 +32,9 @@
       },
       "invalid_frames": {
         "name": "Felaktiga paket"
+      },
+      "rssi": {
+        "name": "Bluetooth-signalstyrka"
       }
     },
     "binary_sensor": {

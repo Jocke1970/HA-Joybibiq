@@ -35,6 +35,21 @@
       },
       "rssi": {
         "name": "Bluetooth signal strength"
+      },
+      "probe_raw_5": {
+        "name": "Probe packet byte 5"
+      },
+      "base_raw_6": {
+        "name": "Base packet byte 6"
+      },
+      "valid_frames": {
+        "name": "Valid frames"
+      },
+      "connection_attempts": {
+        "name": "Connection attempts"
+      },
+      "sessions": {
+        "name": "Subscribed sessions"
       }
     },
     "binary_sensor": {

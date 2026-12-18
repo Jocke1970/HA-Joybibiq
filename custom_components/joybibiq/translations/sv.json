@@ -35,6 +35,21 @@
       },
       "rssi": {
         "name": "Bluetooth-signalstyrka"
+      },
+      "probe_raw_5": {
+        "name": "Probpaket byte 5"
+      },
+      "base_raw_6": {
+        "name": "Baspaket byte 6"
+      },
+      "valid_frames": {
+        "name": "Giltiga paket"
+      },
+      "connection_attempts": {
+        "name": "Anslutningsförsök"
+      },
+      "sessions": {
+        "name": "Prenumererade sessioner"
       }
     },
     "binary_sensor": {

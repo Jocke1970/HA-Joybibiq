@@ -1,13 +1,17 @@
 # HA-Joybibiq
 
-Experimental local Bluetooth integration for Home Assistant. Not yet installable.
+Experimental read-only local Bluetooth integration for Home Assistant. First beta candidate; physical HA testing pending.
 
-Development: dev → CI → beta → verification → main.
+## Installation
 
-Protocol: [documentation](docs/protocol.md).
+Add this repository as a custom HACS integration after a beta release is published. Restart HA and add Joybibiq via discovery or manual Bluetooth address. Enable active connections on ESPHome proxies if used.
 
-Tests: `python -m unittest discover -s tests -v`.
+## Dashboard
+
+After adding the integration, register `/joybibiq/joybibiq-card.js` as a JavaScript module in dashboard resources. See [card configuration](docs/card.md). Resource registration is manual.
 
 ## Svenska
 
-Experimentell lokal Bluetooth-integration. Ännu inte installerbar. Batterier, timer och styrkommandon är inte verifierade.
+Experimentell lokal Bluetooth-integration för Joybibiq. Första betan är avsedd för praktiska tester. Batteriprocent, timer och styrkommandon är inte verifierade.
+
+Development: dev → CI → beta → verification → main.

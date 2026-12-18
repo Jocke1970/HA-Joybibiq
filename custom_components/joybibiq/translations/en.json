@@ -32,6 +32,9 @@
       },
       "invalid_frames": {
         "name": "Invalid frames"
+      },
+      "rssi": {
+        "name": "Bluetooth signal strength"
       }
     },
     "binary_sensor": {

@@ -1,0 +1,43 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Joybibiq-termometer",
+        "data": {
+          "address": "Bluetooth-adress"
+        }
+      },
+      "bluetooth_confirm": {
+        "title": "Joybibiq hittad",
+        "description": "Lägg till den upptäckta termometern?"
+      }
+    },
+    "abort": {
+      "already_configured": "Enheten är redan konfigurerad"
+    },
+    "error": {
+      "invalid_address": "Ogiltig Bluetooth-adress"
+    }
+  },
+  "entity": {
+    "sensor": {
+      "probe_temperature": {
+        "name": "Kärntemperatur"
+      },
+      "target_temperature": {
+        "name": "Måltemperatur"
+      },
+      "temperature_unit": {
+        "name": "Displayens temperaturenhet"
+      },
+      "invalid_frames": {
+        "name": "Felaktiga paket"
+      }
+    },
+    "binary_sensor": {
+      "connected": {
+        "name": "Bluetooth ansluten"
+      }
+    }
+  }
+}

@@ -4,13 +4,15 @@ from homeassistant.const import UnitOfTemperature, EntityCategory
 from .entity import JoybibiqEntity
 
 async def async_setup_entry(hass, entry, async_add_entities):
-    async_add_entities([JoybibiqSensor(entry, key) for key in ("probe_temperature", "target_temperature", "temperature_unit", "invalid_frames", "rssi")])
+    async_add_entities([JoybibiqSensor(entry, key) for key in ("probe_temperature", "target_temperature", "temperature_unit", "invalid_frames", "rssi", "probe_raw_5", "base_raw_6", "valid_frames", "connection_attempts", "sessions")])
 
 class JoybibiqSensor(JoybibiqEntity, SensorEntity):
     def __init__(self, entry, key):
         super().__init__(entry, key)
         self.key = key
         self.address = entry.data['address']
+        if key in ("probe_raw_5", "base_raw_6", "valid_frames", "connection_attempts", "sessions"):
+            self._attr_entity_registry_enabled_default = False
         if key == 'rssi':
             self._attr_device_class = SensorDeviceClass.SIGNAL_STRENGTH
             self._attr_native_unit_of_measurement = 'dBm'
@@ -26,7 +28,9 @@ class JoybibiqSensor(JoybibiqEntity, SensorEntity):
     def available(self):
         if self.key in ("probe_temperature", "target_temperature"):
             return super().available and self.transport.probe_available
-        if self.key == "temperature_unit":
+        if self.key == "probe_raw_5":
+            return super().available and self.transport.probe_available
+        if self.key in ("temperature_unit", "base_raw_6"):
             return super().available and self.transport.base_available
         if self.key == "rssi":
             return super().available and self.transport.state.connected and self.native_value is not None
@@ -44,4 +48,8 @@ class JoybibiqSensor(JoybibiqEntity, SensorEntity):
         if self.key == 'rssi':
             from .ha_adapter import advertisement_rssi
             return advertisement_rssi(self.hass, self.address)
-        return state.invalid_frames
+        if self.key == 'probe_raw_5':
+            return state.probe.unknown[0] if state.probe else None
+        if self.key == 'base_raw_6':
+            return state.base.raw_payload[2] if state.base else None
+        return getattr(state, self.key)

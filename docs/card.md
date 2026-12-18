@@ -1,6 +1,6 @@
 # Joybibiq Premium card
 
-For development testing, copy `custom_components/joybibiq/www/joybibiq-card.js` to `/config/www/joybibiq-card.js`, then register `/local/joybibiq-card.js` as a JavaScript module in dashboard resources. Automatic installation is not implemented yet.
+After setting up the integration, register `/joybibiq/joybibiq-card.js` as a JavaScript module in dashboard resources. The bundled file is served automatically; resource registration is manual.
 
 ```yaml
 type: custom:joybibiq-card

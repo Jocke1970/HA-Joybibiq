@@ -58,6 +58,8 @@ class Transport:
         except ValueError:
             self.state.invalid_frames += 1
             return
+        if self.state.last_valid_at is None:
+            LOGGER.debug('First valid BLE frame received')
         self.state.valid_frames += 1
         self.state.last_valid_at = self.clock()
         if isinstance(packet, ProbeData):
@@ -88,15 +90,21 @@ class Transport:
         while not self._stop.is_set():
             disconnected = asyncio.Event()
             loop = asyncio.get_running_loop()
-            def on_disconnect(client, event=disconnected):
-                loop.call_soon_threadsafe(event.set)
+            active = asyncio.Event()
+            def on_disconnect(client, event=disconnected, armed=active):
+                if armed.is_set():
+                    loop.call_soon_threadsafe(event.set)
             client = None
             subscribed = False
             started = self.clock()
             try:
                 self.state.connection_attempts += 1
                 client = self.factory(on_disconnect)
-                await asyncio.wait_for(client.connect(), 20)
+                await asyncio.wait_for(client.connect(), 60)
+                active.set()
+                if not client.is_connected:
+                    raise ConnectionError('Disconnected before subscription')
+                LOGGER.debug('BLE connected; subscribing')
                 self.state.probe_at = self.state.base_at = None
                 self.state.last_valid_at = None
                 self.state.connected = True
@@ -105,6 +113,7 @@ class Transport:
                         self.notification(sender, data)
                 await asyncio.wait_for(client.start_notify(NOTIFY_UUID, notify), 10)
                 subscribed = True
+                LOGGER.debug('BLE notifications subscribed')
                 self.state.sessions += 1
                 self.state.last_error = None
                 subscribed_at = self.clock()
@@ -121,6 +130,7 @@ class Transport:
                 self.state.last_error = type(err).__name__
                 LOGGER.debug("BLE session failed", exc_info=True)
             finally:
+                active.clear()
                 disconnected.set()
                 self.state.connected = False
                 if client is not None:

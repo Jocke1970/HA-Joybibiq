@@ -97,3 +97,144 @@ class TransportTests(unittest.IsolatedAsyncioTestCase):
             self.assertFalse(transport.state.connected)
         finally:
             await transport.stop()
+
+    async def test_waiting_does_not_count_connection_attempt(self):
+        ready = asyncio.Event()
+        client = FakeClient()
+        transport = Transport(lambda cb: client, wait_for_device=ready.wait)
+        await transport.start()
+        try:
+            await asyncio.sleep(.01)
+            self.assertEqual(transport.state.phase, "WAITING_FOR_DEVICE")
+            self.assertEqual(transport.state.connection_attempts, 0)
+            ready.set()
+            for _ in range(100):
+                if transport.state.connected:
+                    break
+                await asyncio.sleep(.001)
+            self.assertEqual(transport.state.phase, "CONNECTED")
+            self.assertEqual(transport.state.connection_attempts, 1)
+        finally:
+            await transport.stop()
+        self.assertEqual(transport.state.phase, "STOPPED")
+
+    async def test_delayed_callback_ignored_but_missing_callback_detected(self):
+        client = FakeClient()
+        def factory(cb):
+            client.callback = cb
+            return client
+        transport = Transport(factory, connection_poll_interval=.01)
+        await transport.start()
+        try:
+            for _ in range(100):
+                if transport.state.connected:
+                    break
+                await asyncio.sleep(.001)
+            client.callback(client)
+            await asyncio.sleep(.03)
+            self.assertTrue(transport.state.connected)
+            client.is_connected = False
+            for _ in range(100):
+                if not transport.state.connected:
+                    break
+                await asyncio.sleep(.001)
+            self.assertFalse(transport.state.connected)
+            self.assertEqual(transport.state.last_error, "ConnectionError")
+            self.assertEqual(transport.state.last_failure_phase, "CONNECTED")
+        finally:
+            await transport.stop()
+
+    async def test_subscription_failure_does_not_mark_connected(self):
+        class Failed(FakeClient):
+            async def start_notify(self, uuid, callback):
+                callback(None, frame("01 52 80 00 7d 04"))
+                self.observed_connected = transport.state.connected
+                raise RuntimeError("subscription failed")
+        client = Failed()
+        transport = Transport(lambda cb: client)
+        await transport.start()
+        try:
+            for _ in range(100):
+                if transport.state.last_error:
+                    break
+                await asyncio.sleep(.001)
+            self.assertFalse(client.observed_connected)
+            self.assertFalse(transport.probe_available)
+            self.assertEqual(transport.state.sessions, 0)
+            self.assertEqual(transport.state.last_failure_phase, "SUBSCRIBING")
+        finally:
+            await transport.stop()
+
+    async def test_slow_failed_attempt_increases_backoff(self):
+        now = [0.0]
+        class Failed(FakeClient):
+            async def connect(self):
+                now[0] += 60
+                raise TimeoutError
+        transport = Transport(lambda cb: Failed(), clock=lambda: now[0],
+                              initial_backoff=.01, max_backoff=.04)
+        await transport.start()
+        try:
+            for _ in range(200):
+                if transport.state.retry_delay == .04:
+                    break
+                await asyncio.sleep(.001)
+            self.assertEqual(transport.state.retry_delay, .04)
+            self.assertGreaterEqual(transport.state.connection_attempts, 3)
+        finally:
+            await transport.stop()
+
+    async def test_old_session_notifications_are_ignored(self):
+        clients = []
+        class Capturing(FakeClient):
+            async def start_notify(self, uuid, callback):
+                self.notify = callback
+                await super().start_notify(uuid, callback)
+        def factory(cb):
+            client = Capturing()
+            clients.append(client)
+            return client
+        transport = Transport(factory, connection_poll_interval=.005, initial_backoff=.001)
+        await transport.start()
+        try:
+            for _ in range(100):
+                if transport.state.sessions == 1:
+                    break
+                await asyncio.sleep(.001)
+            clients[0].is_connected = False
+            for _ in range(100):
+                if transport.state.sessions == 2:
+                    break
+                await asyncio.sleep(.001)
+            self.assertEqual(transport.state.sessions, 2)
+            before = transport.state.valid_frames
+            clients[0].is_connected = True
+            clients[0].notify(None, frame("01 52 80 00 7d 04"))
+            self.assertEqual(transport.state.valid_frames, before)
+        finally:
+            await transport.stop()
+
+    async def test_unload_during_cleanup_waits_for_disconnect(self):
+        began_cleanup = asyncio.Event()
+        finish_cleanup = asyncio.Event()
+        class Failing(FakeClient):
+            async def start_notify(self, uuid, callback):
+                raise RuntimeError("subscription failed")
+            async def disconnect(self):
+                began_cleanup.set()
+                await finish_cleanup.wait()
+                self.is_connected = False
+        client = Failing()
+        transport = Transport(lambda cb: client)
+        await transport.start()
+        await asyncio.wait_for(began_cleanup.wait(), .2)
+        stopping = asyncio.create_task(transport.stop())
+        try:
+            await asyncio.sleep(.01)
+            self.assertFalse(stopping.done())
+            self.assertTrue(client.is_connected)
+        finally:
+            finish_cleanup.set()
+            await asyncio.wait_for(stopping, .2)
+        self.assertFalse(client.is_connected)
+        self.assertEqual(transport.state.phase, "STOPPED")

@@ -13,7 +13,8 @@ async def async_setup_entry(hass, entry):
     from homeassistant.const import CONF_ADDRESS
     from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
     address = entry.data[CONF_ADDRESS]
-    transport = Transport(client_factory(hass, address))
+    factory = client_factory(hass, address)
+    transport = Transport(factory, wait_for_device=factory.wait_for_device)
     async def update():
         return transport.state
     coordinator = DataUpdateCoordinator(hass, LOGGER, name=DOMAIN, update_method=update, update_interval=timedelta(seconds=2))

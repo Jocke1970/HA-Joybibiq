@@ -3,7 +3,6 @@ import asyncio
 import logging
 import time
 from dataclasses import dataclass
-from typing import Callable
 from .protocol import decode, ProbeData, BaseData
 
 LOGGER = logging.getLogger(__name__)
@@ -28,10 +27,19 @@ class Snapshot:
     sessions: int = 0
     last_valid_at: float | None = None
     last_error: str | None = None
+    last_failure_phase: str | None = None
+    phase: str = "STOPPED"
+    retry_delay: float | None = None
 
 class Transport:
-    def __init__(self, client_factory, *, stale_after=15.0, clock=time.monotonic, silence_timeout=45.0):
+    def __init__(self, client_factory, *, wait_for_device=None, stale_after=15.0,
+                 clock=time.monotonic, silence_timeout=45.0,
+                 connection_poll_interval=5.0, initial_backoff=1.0, max_backoff=60.0):
         self.factory = client_factory
+        self.wait_for_device = wait_for_device
+        self.connection_poll_interval = connection_poll_interval
+        self.initial_backoff = initial_backoff
+        self.max_backoff = max_backoff
         self.stale_after = stale_after
         self.clock = clock
         self.silence_timeout = silence_timeout
@@ -50,9 +58,7 @@ class Transport:
     def base_available(self):
         return self.fresh(self.state.base_at)
 
-    def notification(self, sender, data):
-        if not self.state.connected:
-            return
+    def _notification(self, sender, data):
         try:
             packet = decode(bytes(data))
         except ValueError:
@@ -84,69 +90,115 @@ class Transport:
                 pass
             finally:
                 self._task = None
+        self.state.phase = "STOPPED"
+        self.state.retry_delay = None
+
+    async def _cleanup(self, client, subscribed):
+        if subscribed and client.is_connected:
+            try:
+                await asyncio.wait_for(client.stop_notify(NOTIFY_UUID), 5)
+            except Exception:
+                LOGGER.debug("Stop notify failed", exc_info=True)
+        try:
+            await asyncio.wait_for(client.disconnect(), 5)
+        except Exception:
+            LOGGER.debug("Disconnect failed", exc_info=True)
 
     async def _run(self):
-        delay = 1.0
+        delay = self.initial_backoff
         while not self._stop.is_set():
             disconnected = asyncio.Event()
-            loop = asyncio.get_running_loop()
             active = asyncio.Event()
-            def on_disconnect(client, event=disconnected, armed=active):
+            loop = asyncio.get_running_loop()
+
+            def on_disconnect(_client, event=disconnected, armed=active):
                 if armed.is_set():
                     loop.call_soon_threadsafe(event.set)
+
             client = None
             subscribed = False
-            started = self.clock()
+            subscribed_at = None
+            valid_at_start = self.state.valid_frames
             try:
+                self.state.phase = "WAITING_FOR_DEVICE"
+                self.state.retry_delay = None
+                if self.wait_for_device is not None:
+                    await self.wait_for_device()
+
+                self.state.phase = "CONNECTING"
                 self.state.connection_attempts += 1
                 client = self.factory(on_disconnect)
                 await asyncio.wait_for(client.connect(), 60)
-                active.set()
                 if not client.is_connected:
-                    raise ConnectionError('Disconnected before subscription')
-                LOGGER.debug('BLE connected; subscribing')
+                    raise ConnectionError("Disconnected before subscription")
+                self.state.phase = "SUBSCRIBING"
                 self.state.probe_at = self.state.base_at = None
                 self.state.last_valid_at = None
-                self.state.connected = True
-                def notify(sender, data, event=disconnected):
-                    if not event.is_set():
-                        self.notification(sender, data)
+                active.set()
+
+                def notify(sender, data, armed=active, session_client=client):
+                    if armed.is_set() and session_client.is_connected:
+                        self._notification(sender, data)
+
+                LOGGER.debug("BLE connected; subscribing")
                 await asyncio.wait_for(client.start_notify(NOTIFY_UUID, notify), 10)
                 subscribed = True
-                LOGGER.debug('BLE notifications subscribed')
+                if not client.is_connected:
+                    raise ConnectionError("Disconnected during subscription")
                 self.state.sessions += 1
-                self.state.last_error = None
+                self.state.connected = True
+                self.state.phase = "CONNECTED"
                 subscribed_at = self.clock()
-                while not disconnected.is_set():
+                LOGGER.debug("BLE notifications subscribed")
+
+                while True:
+                    if not client.is_connected:
+                        raise ConnectionError("Bluetooth link lost")
+                    # An earlier retry's callback may arrive after connect
+                    # succeeds. Only treat it as link loss if the client agrees.
+                    disconnected.clear()
                     try:
-                        await asyncio.wait_for(disconnected.wait(), min(5.0, self.silence_timeout))
+                        await asyncio.wait_for(
+                            disconnected.wait(),
+                            min(self.connection_poll_interval, self.silence_timeout),
+                        )
                     except asyncio.TimeoutError:
-                        last = self.state.last_valid_at
-                        if self.clock() - (last if last is not None else subscribed_at) >= self.silence_timeout:
-                            raise TimeoutError('No valid notifications')
+                        pass
+                    if not client.is_connected:
+                        raise ConnectionError("Bluetooth link lost")
+                    last = self.state.last_valid_at
+                    if self.clock() - (last if last is not None else subscribed_at) >= self.silence_timeout:
+                        raise TimeoutError("No valid notifications")
             except asyncio.CancelledError:
                 raise
             except Exception as err:
                 self.state.last_error = type(err).__name__
-                LOGGER.debug("BLE session failed", exc_info=True)
+                self.state.last_failure_phase = self.state.phase
+                LOGGER.debug("BLE session failed in %s", self.state.phase, exc_info=True)
             finally:
                 active.clear()
-                disconnected.set()
                 self.state.connected = False
+                # Reset only after a genuinely useful, sustained subscription,
+                # not after a slow failed connection attempt.
+                if (subscribed_at is not None
+                        and self.clock() - subscribed_at >= 30
+                        and self.state.valid_frames > valid_at_start):
+                    delay = self.initial_backoff
                 if client is not None:
-                    if subscribed and client.is_connected:
-                        try:
-                            await asyncio.wait_for(client.stop_notify(NOTIFY_UUID), 5)
-                        except Exception:
-                            LOGGER.debug("Stop notify failed", exc_info=True)
+                    self.state.phase = "DISCONNECTING"
+                    cleanup = asyncio.create_task(self._cleanup(client, subscribed))
                     try:
-                        await asyncio.wait_for(client.disconnect(), 5)
-                    except Exception:
-                        LOGGER.debug("Disconnect failed", exc_info=True)
-            if self.clock() - started >= 30:
-                delay = 1.0
+                        await asyncio.shield(cleanup)
+                    except asyncio.CancelledError:
+                        # Unload may arrive during an already-running cleanup.
+                        # Wait for the bounded cleanup before ending this worker.
+                        await cleanup
+                        raise
+
+            self.state.phase = "BACKOFF"
+            self.state.retry_delay = delay
             try:
                 await asyncio.wait_for(self._stop.wait(), delay)
             except asyncio.TimeoutError:
                 pass
-            delay = min(delay * 2, 60.0)
+            delay = min(delay * 2, self.max_backoff)

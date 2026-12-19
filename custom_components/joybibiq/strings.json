@@ -50,11 +50,110 @@
       },
       "sessions": {
         "name": "Subscribed sessions"
+      },
+      "checksum_errors": {
+        "name": "Checksum errors"
+      },
+      "base_timer_value": {
+        "name": "Dock timer raw value"
+      },
+      "base_probe_count": {
+        "name": "Dock probe count"
+      },
+      "base_battery_value": {
+        "name": "Dock battery value"
+      },
+      "base_battery_status": {
+        "name": "Dock battery status",
+        "state": {
+          "full": "Full",
+          "half": "Half",
+          "low": "Low",
+          "alarm": "Battery alarm"
+        }
+      },
+      "base_estimated_voltage": {
+        "name": "Dock estimated battery voltage"
+      },
+      "probe_battery_value": {
+        "name": "Probe 1 battery value"
+      },
+      "probe_battery_status": {
+        "name": "Probe 1 battery status",
+        "state": {
+          "full": "Full",
+          "half": "Half",
+          "low": "Low",
+          "alarm": "Battery alarm"
+        }
+      },
+      "probe_estimated_voltage": {
+        "name": "Probe 1 estimated battery voltage"
+      },
+      "probe2_battery_value": {
+        "name": "Probe 2 battery value"
+      },
+      "probe2_battery_status": {
+        "name": "Probe 2 battery status",
+        "state": {
+          "full": "Full",
+          "half": "Half",
+          "low": "Low",
+          "alarm": "Battery alarm"
+        }
+      },
+      "probe2_estimated_voltage": {
+        "name": "Probe 2 estimated battery voltage"
+      },
+      "probe2_temperature": {
+        "name": "Probe 2 temperature"
+      },
+      "probe2_target_temperature": {
+        "name": "Probe 2 target temperature"
+      },
+      "probe2_raw_5": {
+        "name": "Probe 2 packet byte 5"
       }
     },
     "binary_sensor": {
       "connected": {
         "name": "Bluetooth connected"
+      },
+      "base_alarm": {
+        "name": "Dock alarm"
+      },
+      "base_sound_enabled": {
+        "name": "Dock sound enabled"
+      },
+      "base_timer_enabled": {
+        "name": "Dock timer enabled"
+      },
+      "base_study_mode": {
+        "name": "Dock study mode"
+      },
+      "probe_connected": {
+        "name": "Probe 1 connected"
+      },
+      "probe_low_battery": {
+        "name": "Probe 1 low battery"
+      },
+      "probe_high_temperature": {
+        "name": "Probe 1 high temperature alarm"
+      },
+      "probe_received": {
+        "name": "Probe 1 reception flag"
+      },
+      "probe2_connected": {
+        "name": "Probe 2 connected"
+      },
+      "probe2_low_battery": {
+        "name": "Probe 2 low battery"
+      },
+      "probe2_high_temperature": {
+        "name": "Probe 2 high temperature alarm"
+      },
+      "probe2_received": {
+        "name": "Probe 2 reception flag"
       }
     }
   }

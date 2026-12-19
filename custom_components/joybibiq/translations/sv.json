@@ -50,11 +50,110 @@
       },
       "sessions": {
         "name": "Prenumererade sessioner"
+      },
+      "checksum_errors": {
+        "name": "Checksummefel"
+      },
+      "base_timer_value": {
+        "name": "Dockans timerråvärde"
+      },
+      "base_probe_count": {
+        "name": "Dockans antal prober"
+      },
+      "base_battery_value": {
+        "name": "Docka batterivärde"
+      },
+      "base_battery_status": {
+        "name": "Docka batteristatus",
+        "state": {
+          "full": "Full",
+          "half": "Halv",
+          "low": "Låg",
+          "alarm": "Batterilarm"
+        }
+      },
+      "base_estimated_voltage": {
+        "name": "Docka uppskattad batterispänning"
+      },
+      "probe_battery_value": {
+        "name": "Prob 1 batterivärde"
+      },
+      "probe_battery_status": {
+        "name": "Prob 1 batteristatus",
+        "state": {
+          "full": "Full",
+          "half": "Halv",
+          "low": "Låg",
+          "alarm": "Batterilarm"
+        }
+      },
+      "probe_estimated_voltage": {
+        "name": "Prob 1 uppskattad batterispänning"
+      },
+      "probe2_battery_value": {
+        "name": "Prob 2 batterivärde"
+      },
+      "probe2_battery_status": {
+        "name": "Prob 2 batteristatus",
+        "state": {
+          "full": "Full",
+          "half": "Halv",
+          "low": "Låg",
+          "alarm": "Batterilarm"
+        }
+      },
+      "probe2_estimated_voltage": {
+        "name": "Prob 2 uppskattad batterispänning"
+      },
+      "probe2_temperature": {
+        "name": "Prob 2 kärntemperatur"
+      },
+      "probe2_target_temperature": {
+        "name": "Prob 2 måltemperatur"
+      },
+      "probe2_raw_5": {
+        "name": "Prob 2 paketbyte 5"
       }
     },
     "binary_sensor": {
       "connected": {
         "name": "Bluetooth ansluten"
+      },
+      "base_alarm": {
+        "name": "Docka larm"
+      },
+      "base_sound_enabled": {
+        "name": "Docka ljud aktivt"
+      },
+      "base_timer_enabled": {
+        "name": "Docka timer aktiv"
+      },
+      "base_study_mode": {
+        "name": "Docka study mode"
+      },
+      "probe_connected": {
+        "name": "Prob 1 ansluten"
+      },
+      "probe_low_battery": {
+        "name": "Prob 1 lågt batteri"
+      },
+      "probe_high_temperature": {
+        "name": "Prob 1 temperaturlarm"
+      },
+      "probe_received": {
+        "name": "Prob 1 mottagningsflagga"
+      },
+      "probe2_connected": {
+        "name": "Prob 2 ansluten"
+      },
+      "probe2_low_battery": {
+        "name": "Prob 2 lågt batteri"
+      },
+      "probe2_high_temperature": {
+        "name": "Prob 2 temperaturlarm"
+      },
+      "probe2_received": {
+        "name": "Prob 2 mottagningsflagga"
       }
     }
   }

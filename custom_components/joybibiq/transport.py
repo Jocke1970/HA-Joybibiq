@@ -3,7 +3,7 @@ import asyncio
 import logging
 import time
 from dataclasses import dataclass
-from .protocol import decode, ProbeData, BaseData
+from .protocol import decode, ProbeData, BaseData, ChecksumError
 
 LOGGER = logging.getLogger(__name__)
 SERVICE_UUID = "01020304-0506-1000-8000-00805f9b34fb"
@@ -17,11 +17,14 @@ def matches_device(name, service_uuids=()):
 @dataclass
 class Snapshot:
     probe: ProbeData | None = None
+    probe2: ProbeData | None = None
     base: BaseData | None = None
     probe_at: float | None = None
+    probe2_at: float | None = None
     base_at: float | None = None
     connected: bool = False
     invalid_frames: int = 0
+    checksum_errors: int = 0
     valid_frames: int = 0
     connection_attempts: int = 0
     sessions: int = 0
@@ -55,12 +58,20 @@ class Transport:
         return self.fresh(self.state.probe_at)
 
     @property
+    def probe2_available(self):
+        return self.fresh(self.state.probe2_at)
+
+    @property
     def base_available(self):
         return self.fresh(self.state.base_at)
 
     def _notification(self, sender, data):
         try:
             packet = decode(bytes(data))
+        except ChecksumError:
+            self.state.checksum_errors += 1
+            self.state.invalid_frames += 1
+            return
         except ValueError:
             self.state.invalid_frames += 1
             return
@@ -69,8 +80,12 @@ class Transport:
         self.state.valid_frames += 1
         self.state.last_valid_at = self.clock()
         if isinstance(packet, ProbeData):
-            self.state.probe = packet
-            self.state.probe_at = self.clock()
+            if packet.probe_id == 1:
+                self.state.probe = packet
+                self.state.probe_at = self.clock()
+            else:
+                self.state.probe2 = packet
+                self.state.probe2_at = self.clock()
         elif isinstance(packet, BaseData):
             self.state.base = packet
             self.state.base_at = self.clock()
@@ -132,7 +147,7 @@ class Transport:
                 if not client.is_connected:
                     raise ConnectionError("Disconnected before subscription")
                 self.state.phase = "SUBSCRIBING"
-                self.state.probe_at = self.state.base_at = None
+                self.state.probe_at = self.state.probe2_at = self.state.base_at = None
                 self.state.last_valid_at = None
                 active.set()
 
@@ -202,3 +217,4 @@ class Transport:
             except asyncio.TimeoutError:
                 pass
             delay = min(delay * 2, self.max_backoff)
+

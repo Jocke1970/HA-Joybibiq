@@ -1,7 +1,7 @@
 {
   "domain": "joybibiq",
   "name": "Joybibiq",
-  "version": "2026.12.0b3",
+  "version": "2026.12.0b4",
   "config_flow": true,
   "dependencies": [
     "bluetooth",
@@ -26,3 +26,4 @@
   "integration_type": "device",
   "requirements": []
 }
+

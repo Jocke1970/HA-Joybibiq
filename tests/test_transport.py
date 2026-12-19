@@ -238,3 +238,27 @@ class TransportTests(unittest.IsolatedAsyncioTestCase):
             await asyncio.wait_for(stopping, .2)
         self.assertFalse(client.is_connected)
         self.assertEqual(transport.state.phase, "STOPPED")
+
+
+    def test_independent_probe_packets_and_checksum_diagnostics(self):
+        now = [100.0]
+        transport = Transport(lambda cb: None, clock=lambda: now[0])
+        transport.state.connected = True
+        first = frame("01 52 80 00 7d 04")
+        second = frame("02 43 90 03 66 0c")
+        transport._notification(None, first)
+        now[0] += 10
+        transport._notification(None, second)
+        self.assertEqual(transport.state.probe.temperature_c, 32)
+        self.assertEqual(transport.state.probe2.temperature_c, 17)
+        self.assertTrue(transport.state.probe2.no_signal)
+        self.assertTrue(transport.probe_available)
+        self.assertTrue(transport.probe2_available)
+        transport._notification(None, second[:-1] + bytes([second[-1] ^ 1]))
+        transport._notification(None, b"bad")
+        self.assertEqual(transport.state.checksum_errors, 1)
+        self.assertEqual(transport.state.invalid_frames, 2)
+        self.assertEqual(transport.state.valid_frames, 2)
+        now[0] += 6
+        self.assertFalse(transport.probe_available)
+        self.assertTrue(transport.probe2_available)

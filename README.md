@@ -1,6 +1,12 @@
 # HA-Joybibiq
 
+<img src="custom_components/joybibiq/brand/icon.png" alt="JOYBIBIQ" width="112">
+
 Experimental read-only local Bluetooth integration for Home Assistant. Beta releases are for practical HA testing; reconnection and proxy failover still require physical verification.
+
+## Branding
+
+The original JOYBIBIQ artwork is supplied as local brand icons for Home Assistant 2026.3+ and as the Premium Card header icon. The artwork is retained in [its original form](docs/assets/joybibiq-original.webp); only the display copies are resized. JOYBIBIQ branding identifies the compatible device/app; HA-Joybibiq is an independent integration. HACS may still display a placeholder depending on its branding support.
 
 ## Installation
 

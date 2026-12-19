@@ -12,3 +12,6 @@ invalid_frames: sensor.joybibiq_invalid_frames
 ```
 
 Replace entity IDs with actual IDs. Optional keys: valid_frames, connection_attempts, sessions, probe_raw_5, base_raw_6. History is collected in the open card for up to two hours (1800 samples); no recorder history fetch yet. Target indicator is current temperature divided by target, not cooking completion. No ETA or battery percentage. Swedish and English follow HA language. Browser rendering remains unverified.
+
+
+The header uses the bundled JOYBIBIQ icon at `/joybibiq/icon.png`, with the thermometer icon as a fallback. No external image host is required.

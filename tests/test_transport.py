@@ -67,3 +67,33 @@ class TransportTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(transport.state.sessions, 1)
         finally:
             await transport.stop()
+
+    async def test_disconnect_during_connect(self):
+        class Retrying(FakeClient):
+            async def connect(self):
+                self.callback(self)
+                await asyncio.sleep(0)
+                self.is_connected = True
+        client = Retrying()
+        def factory(callback):
+            client.callback = callback
+            return client
+        transport = Transport(factory)
+        await transport.start()
+        try:
+            for _ in range(100):
+                if transport.state.sessions:
+                    break
+                await asyncio.sleep(.001)
+            await asyncio.sleep(.02)
+            self.assertTrue(transport.probe_available)
+            self.assertTrue(client.is_connected)
+            client.is_connected = False
+            client.callback(client)
+            for _ in range(100):
+                if not transport.state.connected:
+                    break
+                await asyncio.sleep(.001)
+            self.assertFalse(transport.state.connected)
+        finally:
+            await transport.stop()

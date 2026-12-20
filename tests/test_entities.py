@@ -78,7 +78,7 @@ class EntityTests(unittest.TestCase):
         self.assertTrue(sensor("probe_battery_status").available)
         self.assertEqual(sensor("probe_battery_status").native_value, "low")
         self.assertFalse(sensor("probe2_temperature").available)
-        self.assertFalse(sensor("base_estimated_voltage")._attr_entity_registry_enabled_default)
+        self.assertFalse(any(key.endswith("_estimated_voltage") for key in self.sensor.KEYS))
         disconnected = self.binary.PacketFlagSensor(self.entry, "probe", "connected")
         self.assertTrue(disconnected.available)
         self.assertFalse(disconnected.is_on)

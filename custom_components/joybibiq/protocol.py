@@ -15,11 +15,6 @@ def battery_status(raw: int, *, base: bool) -> str:
     return "full" if value >= full else "half" if value >= half else "low" if value >= low else "alarm"
 
 
-def estimated_voltage(raw: int) -> float | None:
-    """APK helper scale; physical units on this model are not yet measured."""
-    return None if raw == 255 else (raw + 122) / 100
-
-
 @dataclass(frozen=True)
 class ProbeData:
     temperature_c: int
@@ -38,10 +33,6 @@ class ProbeData:
     @property
     def battery_status(self):
         return battery_status(self.battery_raw, base=False)
-
-    @property
-    def estimated_voltage(self):
-        return estimated_voltage(self.battery_raw)
 
     @property
     def food_type(self):
@@ -88,10 +79,6 @@ class BaseData:
     @property
     def battery_status(self):
         return battery_status(self.battery_raw, base=True)
-
-    @property
-    def estimated_voltage(self):
-        return estimated_voltage(self.battery_raw)
 
     @property
     def status(self):

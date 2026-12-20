@@ -72,9 +72,6 @@
           "alarm": "Battery alarm"
         }
       },
-      "base_estimated_voltage": {
-        "name": "Dock estimated battery voltage"
-      },
       "probe_battery_value": {
         "name": "Probe 1 battery value"
       },
@@ -87,9 +84,6 @@
           "alarm": "Battery alarm"
         }
       },
-      "probe_estimated_voltage": {
-        "name": "Probe 1 estimated battery voltage"
-      },
       "probe2_battery_value": {
         "name": "Probe 2 battery value"
       },
@@ -101,9 +95,6 @@
           "low": "Low",
           "alarm": "Battery alarm"
         }
-      },
-      "probe2_estimated_voltage": {
-        "name": "Probe 2 estimated battery voltage"
       },
       "probe2_temperature": {
         "name": "Probe 2 temperature"

@@ -58,12 +58,8 @@ thresholds below are applied to the **raw byte**, independently per type.
 
 Raw dock 180 and 179 map to integer 302 and 301, respectively; both are
 full according to the icon logic. No percentage or actual charge state is inferred.
-A generic APK helper maps raw to raw/100 + 1.22 V, but its demonstrated
-call site also serves another data path. Estimated voltage entities are
-disabled by default pending physical verification. Preserve both decimals;
-raw 0xFF is conservatively unavailable for the voltage estimate because
-the helper treats it specially, but the APK packet decoder still applies
-the normal integer offset and icon thresholds to it.
+Actual battery voltage has not been verified and is not exposed. Raw bytes
+and APK status thresholds remain available.
 
 ## Future write/wakeup research (NOT implemented)
 

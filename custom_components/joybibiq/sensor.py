@@ -4,8 +4,8 @@ from homeassistant.const import UnitOfTemperature, EntityCategory
 from .entity import JoybibiqEntity
 
 PROBE_FIELDS = ("temperature", "target_temperature", "raw_5", "battery_value",
-                "battery_status", "estimated_voltage")
-BASE_FIELDS = ("raw_6", "battery_value", "battery_status", "estimated_voltage",
+                "battery_status")
+BASE_FIELDS = ("raw_6", "battery_value", "battery_status",
                "timer_value", "probe_count")
 COUNTERS = ("invalid_frames", "checksum_errors", "valid_frames", "connection_attempts", "sessions")
 KEYS = ("probe_temperature", "target_temperature", "temperature_unit", "rssi",
@@ -24,7 +24,7 @@ class JoybibiqSensor(JoybibiqEntity, SensorEntity):
         super().__init__(entry, key)
         self.key = key
         self.address = entry.data["address"]
-        if (key.startswith("probe2_") or key.endswith(("_raw_5", "_raw_6", "_battery_value", "_estimated_voltage"))
+        if (key.startswith("probe2_") or key.endswith(("_raw_5", "_raw_6", "_battery_value"))
                 or key in ("valid_frames", "connection_attempts", "sessions", "checksum_errors",
                            "base_timer_value", "base_probe_count")):
             self._attr_entity_registry_enabled_default = False
@@ -41,10 +41,6 @@ class JoybibiqSensor(JoybibiqEntity, SensorEntity):
         if key.endswith("_battery_status"):
             self._attr_device_class = SensorDeviceClass.ENUM
             self._attr_options = ["full", "half", "low", "alarm"]
-        elif key.endswith("_estimated_voltage"):
-            self._attr_device_class = SensorDeviceClass.VOLTAGE
-            self._attr_native_unit_of_measurement = "V"
-            self._attr_state_class = SensorStateClass.MEASUREMENT
 
     def _packet_field(self):
         if self.key == "target_temperature":
@@ -68,7 +64,7 @@ class JoybibiqSensor(JoybibiqEntity, SensorEntity):
             if prefix.startswith("probe"):
                 if field == "temperature" and packet.no_signal:
                     return False
-                if field in ("battery_value", "battery_status", "estimated_voltage") and not packet.received:
+                if field in ("battery_value", "battery_status") and not packet.received:
                     return False
             return self.native_value is not None
         if self.key == "rssi":

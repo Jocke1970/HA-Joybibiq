@@ -37,8 +37,6 @@ class ProtocolTests(unittest.TestCase):
                 packet = decode(frame(f"0f 01 2c {raw:02x} 02 01"))
                 self.assertEqual(packet.battery_value, raw + 122)
                 self.assertEqual(packet.battery_status, status)
-        self.assertAlmostEqual(decode(frame("0f 00 00 b3 00 01")).estimated_voltage, 3.01)
-        self.assertIsNone(decode(frame("0f 00 00 ff 00 01")).estimated_voltage)
 
     def test_probe_thresholds_and_number(self):
         for raw, status in [(89, "alarm"), (90, "low"), (119, "low"),

@@ -72,9 +72,6 @@
           "alarm": "Batterilarm"
         }
       },
-      "base_estimated_voltage": {
-        "name": "Docka uppskattad batterispänning"
-      },
       "probe_battery_value": {
         "name": "Prob 1 batterivärde"
       },
@@ -87,9 +84,6 @@
           "alarm": "Batterilarm"
         }
       },
-      "probe_estimated_voltage": {
-        "name": "Prob 1 uppskattad batterispänning"
-      },
       "probe2_battery_value": {
         "name": "Prob 2 batterivärde"
       },
@@ -101,9 +95,6 @@
           "low": "Låg",
           "alarm": "Batterilarm"
         }
-      },
-      "probe2_estimated_voltage": {
-        "name": "Prob 2 uppskattad batterispänning"
       },
       "probe2_temperature": {
         "name": "Prob 2 kärntemperatur"

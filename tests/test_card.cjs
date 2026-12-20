@@ -113,3 +113,42 @@ test("quick presets convert to displayed Fahrenheit unit",async()=>{
  const calls=[],h=controlsHass(async(d,s,v)=>calls.push(v));h.states["number.target"].attributes.unit_of_measurement="°F";h.states["number.target"].state="170.6";
  const card=new ctx.Card();card.setConfig(config);card.hass=h;await card.command("target_control",63);assert.equal(calls[0].value,145.4);
 });
+function selectedPresets(card){
+ card.expanded="history";card.render();
+ return [...card.shadowRoot.innerHTML.matchAll(/data-preset="(\d+)" aria-pressed="true"/g)].map(m=>Number(m[1]));
+}
+test("duplicate temperatures mark only the clicked preset; no redundant BLE write",async()=>{
+ const calls=[],h=controlsHass(async(d,s,v)=>calls.push(v));h.states["number.target"].state="63";
+ const card=new ctx.Card();card.setConfig(config);card.hass=h;
+ assert.deepEqual(selectedPresets(card),[]);
+ await card.command("target_control",63,0);
+ assert.deepEqual(selectedPresets(card),[0]);
+ assert.match(card.shadowRoot.innerHTML,/class="preset-check" icon="mdi:check-circle"/);
+ await card.command("target_control",63,3);
+ assert.deepEqual(selectedPresets(card),[3]);assert.equal(calls.length,0);
+ card.hass=h;assert.deepEqual(selectedPresets(card),[3]);
+ h.states["number.target"]=state(72,Date.now());card.hass=h;
+ assert.deepEqual(selectedPresets(card),[1]);
+ h.states["number.target"]=state(63,Date.now());card.hass=h;
+ assert.deepEqual(selectedPresets(card),[]);
+});
+test("preset identity waits for confirmed value; failure does not select",async()=>{
+ let fail=false;const h=controlsHass(async()=>{if(fail)throw Error("Timeout");});
+ const card=new ctx.Card();card.setConfig(config);card.hass=h;
+ await card.command("target_control",63,3);
+ assert.deepEqual(selectedPresets(card),[]);
+ h.states["number.target"]=state(63,Date.now());card.hass=h;
+ assert.deepEqual(selectedPresets(card),[3]);
+ fail=true;await card.command("target_control",74,2);
+ assert.deepEqual(selectedPresets(card),[3]);
+ await card.command("target_control",63);
+ assert.deepEqual(selectedPresets(card),[]);
+});
+test("recreation or disconnect does not invent an ambiguous preset",async()=>{
+ const h=controlsHass();h.states["number.target"].state="63";
+ const card=new ctx.Card();card.setConfig(config);card.hass=h;
+ await card.command("target_control",63,0);assert.deepEqual(selectedPresets(card),[0]);
+ h.states["binary_sensor.connected"].state="off";card.hass=h;
+ h.states["binary_sensor.connected"].state="on";card.hass=h;
+ assert.deepEqual(selectedPresets(card),[]);
+});

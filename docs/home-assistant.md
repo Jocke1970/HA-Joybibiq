@@ -1,4 +1,4 @@
-# Home Assistant (2026.12.0b7)
+# Home Assistant (2026.12.0b8)
 
 Read-only config flow supports Bluetooth discovery or manual MAC entry.
 The coordinator updates the snapshot every two seconds; BLE stays notification-driven.

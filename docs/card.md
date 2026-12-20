@@ -39,7 +39,12 @@ Icons, labels and temperatures can be replaced per card. Values are whole °C
 number.set_value action immediately. No save or confirmation popup, and no
 optimistic change of state. The back end still waits for validated BLE readback.
 Manual adjustment uses +/- or a numeric field (Enter/blur commits). Controls
-are locked during a pending action; a failure displays a message.
+are locked during a pending action; a failure displays a message. The selected
+preset uses a solid accent background and checkmark. Only one preset can
+be selected: a unique temperature match is highlighted automatically; for
+duplicate temperatures (e.g. fish and whole cuts at 63 °C), the last explicit
+choice is remembered in the card instance while its target still matches.
+After a reload, disconnect or target change, an ambiguous match is not marked.
 
 ```yaml
 presets:

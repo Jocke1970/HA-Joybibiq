@@ -26,7 +26,7 @@ After adding the integration, register `/joybibiq/joybibiq-card.js` as a JavaScr
 
 ## Svenska
 
-Experimentell lokal Bluetooth-integration för Joybibiq. Betaversionerna är avsedda för praktiska tester; återanslutning och proxyväxling återstår att verifiera. Batteristatus avkodas enligt JOYBIBIQ 7.6.6; spänning och batteriprocent uppskattas inte. Måltemperatur och ljud kan testas via frivilliga, avstängda styrentiteter. Skrivning är ännu inte verifierad på hårdvaran.
+Experimentell lokal Bluetooth-integration för Joybibiq. Betaversionerna är avsedda för praktiska tester; återanslutning och proxyväxling återstår att verifiera. Batteristatus avkodas enligt JOYBIBIQ 7.6.6; spänning och batteriprocent uppskattas inte. Måltemperatur och ljud kan testas via frivilliga, avstängda styrentiteter. Måltemperatur och ljud är praktiskt bekräftade på den testade dockan, men inte på andra modeller.
 
 Development: dev → CI → beta → verification → main.
 

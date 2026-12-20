@@ -1,4 +1,4 @@
-# Home Assistant (2026.12.0b6)
+# Home Assistant (2026.12.0b7)
 
 Read-only config flow supports Bluetooth discovery or manual MAC entry.
 The coordinator updates the snapshot every two seconds; BLE stays notification-driven.
@@ -24,5 +24,5 @@ service. Fresh checksum-valid readback in the same BLE session is required
 within 8 seconds of sending. Errors are surfaced to HA; a timeout means the
 result is unknown, not that the hardware necessarily ignored the command.
 Test while idle using a small target change and compare the reported target;
-then toggle sound and check that other settings are unchanged. Physical hardware
-behavior is unverified. Do not rely on these experimental controls as a safety alarm.
+then toggle sound and check that other settings are unchanged. The user confirmed probe 1 target and dock sound changes work without
+noticeable delay on their device after b6. Other devices remain unverified. Do not rely on these experimental controls as a safety alarm.

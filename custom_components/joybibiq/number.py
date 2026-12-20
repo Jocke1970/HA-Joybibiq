@@ -30,9 +30,11 @@ class TargetNumber(JoybibiqEntity, NumberEntity):
 
     async def async_set_native_value(self, value):
         try:
-            if not float(value).is_integer():
+            native = float(value)
+            rounded = round(native)
+            if abs(native - rounded) > 1e-6:
                 raise ValueError("Whole Celsius degrees only")
-            await self.transport.set_target(int(value))
+            await self.transport.set_target(rounded)
         except Exception as err:
             raise HomeAssistantError("Target not confirmed by Joybibiq: " + type(err).__name__) from err
         self.async_write_ha_state()

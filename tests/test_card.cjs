@@ -21,7 +21,7 @@ test("history on a new card is loaded from Recorder and merged with live",async(
  assert.match(url,/significant_changes_only=0/);
  assert.equal(card.hours,2);assert.equal(card.history.length,3);
  assert.match(card.shadowRoot.innerHTML,/M[\d.]+,[\d.]+ H[\d.]+ M/);
- assert.match(card.shadowRoot.innerHTML,/Temperaturgraf/);
+ assert.match(card.shadowRoot.innerHTML,/Temperatur/);
  const points=ctx.merge(card.history,card.live,now-7200000,Date.now());
  assert.equal(points.at(-1).v,22);
 });
@@ -60,4 +60,56 @@ test("target pulse thresholds and invalid states",()=>{
  const card=new ctx.Card();card.setConfig(config);card.hass=hass(async()=>[]);
  assert.match(card.shadowRoot.innerHTML,/class="head".*class="metrics"/);
  assert.match(card.shadowRoot.innerHTML,/prefers-reduced-motion/);
+});
+function controlsHass(callService=async()=>{},connection="on"){
+ const h=hass(async()=>[],connection), now=Date.now();
+ h.states["number.target"]=state(77,now);
+ h.states["switch.sound"]=state("on",now);
+ h.states["number.other_target"]=state(50,now);
+ h.entities={
+  "sensor.probe":{device_id:"dock1",platform:"joybibiq",translation_key:"probe_temperature"},
+  "number.target":{device_id:"dock1",platform:"joybibiq",translation_key:"target_setting"},
+  "switch.sound":{device_id:"dock1",platform:"joybibiq",translation_key:"sound_setting"},
+  "number.other_target":{device_id:"dock2",platform:"joybibiq",translation_key:"target_setting"}
+ };
+ h.callService=callService;
+ return h;
+}
+test("find controls on the same Joybibiq device without new YAML",async()=>{
+ const card=new ctx.Card();card.setConfig(config);card.hass=controlsHass();
+ assert.equal(card.controlId("target_control"),"number.target");
+ assert.equal(card.controlId("sound_control"),"switch.sound");
+ assert.match(card.shadowRoot.innerHTML,/data-sound><ha-icon icon="mdi:volume-high"/);
+ card.openTemperature();await new Promise(r=>setImmediate(r));
+ assert.equal(card.expanded,"history");
+ assert.match(card.shadowRoot.innerHTML,/data-target="74"/);
+ assert.match(card.shadowRoot.innerHTML,/mdi:food-drumstick/);
+ assert.match(card.shadowRoot.innerHTML,/minst 3 min/);
+});
+test("quick selection sends once without confirmation and without optimistic state",async()=>{
+ const calls=[];let resolve;
+ const card=new ctx.Card();card.setConfig(config);card.hass=controlsHass((d,s,v)=>{calls.push([d,s,v]);return new Promise(r=>resolve=r);});
+ const pending=card.command("target_control",74);
+ await card.command("target_control",63);
+ assert.equal(calls.length,1);assert.equal(calls[0][0],"number");assert.equal(calls[0][1],"set_value");assert.equal(calls[0][2].entity_id,"number.target");assert.equal(calls[0][2].value,74);
+ assert.equal(card.controlState("target_control").state,"77");
+ resolve();await pending;
+ assert.equal(card.pending,false);
+});
+test("sound direct service, error shown, offline blocks all writes",async()=>{
+ const calls=[];const card=new ctx.Card();card.setConfig(config);card.hass=controlsHass(async(d,s,v)=>{calls.push([d,s,v]);throw Error("Timeout");});
+ await card.command("sound_control",false);assert.equal(calls[0][1],"turn_off");assert.match(card.shadowRoot.innerHTML,/Kommandot bekräftades inte/);
+ card.hass=controlsHass(async()=>{calls.push("WRONG");},"off");await card.command("target_control",60);await card.command("sound_control",true);assert.equal(calls.length,1);
+});
+test("compact registry fallback, custom presets and probe 2 protection",async()=>{
+ const card=new ctx.Card();card.setConfig({...config,presets:[{name:"Mash",icon:"mdi:beer",temperature:66}]});
+ const h=controlsHass();delete h.entities;h.callWS=async({type})=>{assert.equal(type,"config/entity_registry/list_for_display");return {entities:[{ei:"sensor.probe",di:"dock1",pl:"joybibiq",tk:"probe_temperature"},{ei:"number.target",di:"dock1",pl:"joybibiq",tk:"target_setting"}]}};
+ card.hass=h;await new Promise(r=>setImmediate(r));assert.equal(card.controlId("target_control"),"number.target");
+ card.openTemperature();assert.match(card.shadowRoot.innerHTML,/data-target="66"/);assert.match(card.shadowRoot.innerHTML,/mdi:beer/);assert.doesNotMatch(card.shadowRoot.innerHTML,/food-drumstick/);
+ card.registry["sensor.probe"].tk="probe2_temperature";assert.equal(card.controlId("target_control"),null);
+ assert.throws(()=>card.setConfig({...config,presets:[{name:"bad",icon:"mdi:beer",temperature:101}]}));
+});
+test("quick presets convert to displayed Fahrenheit unit",async()=>{
+ const calls=[],h=controlsHass(async(d,s,v)=>calls.push(v));h.states["number.target"].attributes.unit_of_measurement="°F";h.states["number.target"].state="170.6";
+ const card=new ctx.Card();card.setConfig(config);card.hass=h;await card.command("target_control",63);assert.equal(calls[0].value,145.4);
 });

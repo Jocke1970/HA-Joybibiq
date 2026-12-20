@@ -1,12 +1,13 @@
-"""Read-only BLE notification transport with injectable client factory."""
+"""BLE notification transport with injectable client factory."""
 import asyncio
 import logging
 import time
 from dataclasses import dataclass
-from .protocol import decode, ProbeData, BaseData, ChecksumError
+from .protocol import decode, ProbeData, BaseData, ChecksumError, encode_target, encode_sound
 
 LOGGER = logging.getLogger(__name__)
 SERVICE_UUID = "01020304-0506-1000-8000-00805f9b34fb"
+WRITE_UUID = "000084cf-f7e3-55b4-6c4c-9fd140100a16"
 NOTIFY_UUID = "000084cf-f7e3-55b4-6c4c-9fd140100a17"
 
 def matches_device(name, service_uuids=()):
@@ -49,6 +50,9 @@ class Transport:
         self.state = Snapshot()
         self._stop = asyncio.Event()
         self._task = None
+        self._client = None
+        self._write_lock = asyncio.Lock()
+        self._packet_event = asyncio.Event()
 
     def fresh(self, timestamp):
         return self.state.connected and timestamp is not None and self.clock() - timestamp <= self.stale_after
@@ -89,6 +93,59 @@ class Transport:
         elif isinstance(packet, BaseData):
             self.state.base = packet
             self.state.base_at = self.clock()
+        self._packet_event.set()
+
+    @property
+    def write_available(self):
+        return (self.state.connected and self._client is not None
+                and self._client.is_connected and getattr(self._client, "supports_write", False))
+
+    @property
+    def target_write_available(self):
+        p = self.state.probe
+        return bool(self.write_available and self.probe_available and p is not None
+                    and p.received and not p.no_signal and not p.status & 0x80)
+
+    @property
+    def sound_write_available(self):
+        p = self.state.base
+        return bool(self.write_available and self.base_available and p is not None
+                    and not p.status & ~0x03)
+
+    async def set_target(self, target):
+        await self._write("probe", target, encode_target,
+                          lambda p: p.target_c == target and p.food_type == 0 and p.received and not p.no_signal,
+                          lambda: self.target_write_available)
+
+    async def set_sound(self, enabled):
+        await self._write("base", enabled, encode_sound,
+                          lambda p: p.sound_enabled == enabled,
+                          lambda: self.sound_write_available)
+
+    async def _write(self, field, value, encoder, matches, available, timeout=8):
+        # Never queue a user command across a BLE reconnect or replay automatically.
+        client, session = self._client, self.state.sessions
+        async with self._write_lock:
+            if client is not self._client or session != self.state.sessions or not available():
+                raise ConnectionError("No fresh writable BLE session")
+            original = getattr(self.state, field)
+            data = encoder(original, value)
+            if matches(original):
+                return
+            await asyncio.wait_for(client.write(data), timeout)
+            async def confirm():
+                while True:
+                    self._packet_event.clear()
+                    if client is not self._client or session != self.state.sessions or not self.write_available:
+                        raise ConnectionError("BLE disconnected before confirmation")
+                    current = getattr(self.state, field)
+                    if current is not original and getattr(self, field + "_available") and matches(current):
+                        if field == "base" and (current.timer_value != original.timer_value
+                                                or (current.status & ~2) != (original.status & ~2)):
+                            raise ValueError("Unrelated dock settings changed; verify device")
+                        return
+                    await self._packet_event.wait()
+            await asyncio.wait_for(confirm(), timeout)
 
     async def start(self):
         if self._task is None or self._task.done():
@@ -161,6 +218,7 @@ class Transport:
                 if not client.is_connected:
                     raise ConnectionError("Disconnected during subscription")
                 self.state.sessions += 1
+                self._client = client
                 self.state.connected = True
                 self.state.phase = "CONNECTED"
                 subscribed_at = self.clock()
@@ -192,7 +250,9 @@ class Transport:
                 LOGGER.debug("BLE session failed in %s", self.state.phase, exc_info=True)
             finally:
                 active.clear()
+                self._client = None
                 self.state.connected = False
+                self._packet_event.set()
                 # Reset only after a genuinely useful, sustained subscription,
                 # not after a slow failed connection attempt.
                 if (subscribed_at is not None

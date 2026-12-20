@@ -1,2 +1,3 @@
 DOMAIN = "joybibiq"
-PLATFORMS = ["sensor", "binary_sensor"]
+PLATFORMS = ["sensor", "binary_sensor", "number", "switch"]
+

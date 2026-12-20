@@ -4,7 +4,7 @@ const vm = require("node:vm");
 const fs = require("node:fs");
 const code = fs.readFileSync("custom_components/joybibiq/www/joybibiq-card.js","utf8");
 const ctx = vm.createContext({HTMLElement:class{attachShadow(){this.shadowRoot={querySelectorAll:()=>[],querySelector:()=>({addEventListener(){}})};}},customElements:{get(){},define(){}},window:{},Date});
-vm.runInContext(code+"\nthis.Card=JoybibiqCard;this.merge=mergePoints;this.path=stepPath;",ctx);
+vm.runInContext(code+"\nthis.Card=JoybibiqCard;this.merge=mergePoints;this.path=stepPath;this.targetClass=targetClass;",ctx);
 const state=(v,t)=>({state:String(v),last_changed:new Date(t).toISOString(),attributes:{unit_of_measurement:"°C"}});
 const config={probe:"sensor.probe",target:"sensor.target",connected:"binary_sensor.connected",base_battery_status:"sensor.dock_battery"};
 function hass(callApi,connection="on"){
@@ -47,4 +47,17 @@ test("changing range invalidates pending response",async()=>{
  card.hours=6;card._hass.callApi=async()=>[[state(33,Date.now()-4000)]];await card.fetchHistory();
  resolve([[state(10,Date.now()-4000)]]);await pending;
  assert.equal(card.history[0].v,33);
+});
+test("target pulse thresholds and invalid states",()=>{
+ assert.equal(ctx.targetClass(null,"°C"),"");
+ assert.equal(ctx.targetClass(5.1,"°C"),"");
+ assert.equal(ctx.targetClass(5,"°C"),"near slow");
+ assert.equal(ctx.targetClass(2,"°C"),"near slow");
+ assert.equal(ctx.targetClass(1,"°C"),"near fast");
+ assert.equal(ctx.targetClass(0,"°C"),"reached");
+ assert.equal(ctx.targetClass(-1,"°C"),"above");
+ assert.equal(ctx.targetClass(8,"°F"),"near slow");
+ const card=new ctx.Card();card.setConfig(config);card.hass=hass(async()=>[]);
+ assert.match(card.shadowRoot.innerHTML,/class="head".*class="metrics"/);
+ assert.match(card.shadowRoot.innerHTML,/prefers-reduced-motion/);
 });

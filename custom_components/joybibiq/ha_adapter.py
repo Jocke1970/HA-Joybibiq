@@ -1,6 +1,7 @@
 """Resolve a fresh, connectable HA Bluetooth route for every session."""
 import asyncio
 import time
+from .transport import SERVICE_UUID, WRITE_UUID
 
 ADVERTISEMENT_MAX_AGE = 30.0
 ADVERTISEMENT_POLL_INTERVAL = 2.0
@@ -119,6 +120,26 @@ class HAClient:
             disconnected_callback=self.callback, max_attempts=1,
         )
 
+    def _write_characteristic(self):
+        if not self.is_connected:
+            return None
+        try:
+            service = self.client.services.get_service(SERVICE_UUID)
+            char = service.get_characteristic(WRITE_UUID) if service else None
+            return char if char and ("write" in char.properties or "write-without-response" in char.properties) else None
+        except Exception:
+            return None
+
+    @property
+    def supports_write(self):
+        return self._write_characteristic() is not None
+
+    async def write(self, data):
+        char = self._write_characteristic()
+        if char is None:
+            raise ConnectionError("Verified write characteristic missing")
+        await self.client.write_gatt_char(char, data, response="write" in char.properties)
+
     async def start_notify(self, uuid, callback):
         await self.client.start_notify(uuid, callback)
 
@@ -138,3 +159,4 @@ def advertisement_rssi(hass, address):
     from homeassistant.components import bluetooth
     info = bluetooth.async_last_service_info(hass, address, connectable=True)
     return info.rssi if info is not None else None
+

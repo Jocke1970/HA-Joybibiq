@@ -1,4 +1,4 @@
-"""Read-only decoder: observed packets and JOYBIBIQ 7.6.6 APK."""
+"""Decoder and experimental write encoder: observed packets and JOYBIBIQ 7.6.6 APK."""
 from dataclasses import dataclass
 from functools import reduce
 from operator import xor
@@ -123,3 +123,33 @@ def decode(data: bytes) -> ProbeData | BaseData | UnknownData:
     if data[3] == 15:
         return BaseData(bool(data[7] & 1), bytes(data[4:9]))
     return UnknownData(data[3], bytes(data[4:9]))
+
+
+def _outbound(packet_type: int, payload: bytes) -> bytes:
+    data = bytes((0xCC, 0xAA, 10, packet_type)) + payload
+    return data + bytes((reduce(xor, data, 0),))
+
+
+def encode_target(packet: ProbeData, target: int) -> bytes:
+    """APK send2BLE(1); custom target selects food ID 0."""
+    if type(target) is not int or not 0 <= target <= 100:
+        raise ValueError("Target must be a whole Celsius degree between 0 and 100")
+    if packet.probe_id != 1 or packet.no_signal or not packet.received:
+        raise ValueError("Probe 1 must have fresh reception")
+    if packet.status & 0x80:
+        raise ValueError("Unsupported probe mode")
+    # APK casts decoded battery (raw + 122) to a Java byte, not raw.
+    # Preserve taste level (upper nibble), omit incoming status flags.
+    return _outbound(1, bytes((packet.temperature_c + 50,
+                               packet.battery_value & 0xFF, 0,
+                               target + 50, packet.status & 0xF0)))
+
+
+def encode_sound(packet: BaseData, enabled: bool) -> bytes:
+    """APK send2BLE(15); block active timers, alarms and unknown modes."""
+    if type(enabled) is not bool:
+        raise ValueError("Sound must be boolean")
+    if packet.status & ~0x03:
+        raise ValueError("Dock has an active timer, alarm or unsupported mode")
+    flags = (packet.status & 0x01) | (0x02 if enabled else 0)
+    return _outbound(15, packet.raw_payload[:2] + bytes((0, flags, 0)))

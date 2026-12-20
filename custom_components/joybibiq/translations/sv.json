@@ -146,6 +146,16 @@
       "probe2_received": {
         "name": "Prob 2 mottagningsflagga"
       }
+    },
+    "number": {
+      "target_setting": {
+        "name": "Ställ in måltemperatur (beta)"
+      }
+    },
+    "switch": {
+      "sound_setting": {
+        "name": "Ljud (beta)"
+      }
     }
   }
 }

@@ -146,6 +146,16 @@
       "probe2_received": {
         "name": "Probe 2 reception flag"
       }
+    },
+    "number": {
+      "target_setting": {
+        "name": "Set target temperature (beta)"
+      }
+    },
+    "switch": {
+      "sound_setting": {
+        "name": "Sound (beta)"
+      }
     }
   }
 }

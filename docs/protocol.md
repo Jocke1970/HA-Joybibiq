@@ -9,7 +9,7 @@ and `BluetoothUtils`. APK evidence is not a hardware test.
 
 - Service: `01020304-0506-1000-8000-00805f9b34fb`
 - Notify: `000084cf-f7e3-55b4-6c4c-9fd140100a17`
-- Write: `000084cf-f7e3-55b4-6c4c-9fd140100a16` (untested; do not write).
+- Write: `000084cf-f7e3-55b4-6c4c-9fd140100a16` (experimental; opt-in and GATT checked before use).
 - APK constants FFF1/FFF2 and FF11/FF12 may belong to a different
   device/version. Do not replace physical UUIDs without GATT evidence.
 
@@ -61,16 +61,24 @@ full according to the icon logic. No percentage or actual charge state is inferr
 Actual battery voltage has not been verified and is not exposed. Raw bytes
 and APK status thresholds remain available.
 
-## Future write/wakeup research (NOT implemented)
+## Experimental write formats (b6)
 
 Outbound app frames use CC AA 0A and XOR across bytes 0–8. Dock writes
 use type 0F, timer big-endian and flags for display unit, sound, timer
-and alarm. Probe writes use types 01/02. Do not enable until checked with
-the actual device, readback and safe preservation of unrelated settings.
+and alarm. Probe writes use types 01/02. b6 supports only probe 1 manual
+target and dock sound through opt-in entities. Source: APK send2BLE and
+characteristicChange. Target payload is current raw temperature, decoded
+battery (raw + 122) modulo 256, food ID 0, target + 50, current taste
+nibble (status & 0xF0). Unknown signed upper mode rejected. Dock sound
+payload is current timer MSB/LSB, zero, C/F bit and requested sound bit,
+zero. Reject other dock flags (including timer and alarm). No optimistic state,
+no replay across reconnects. Physical writes are not yet tested.
+
+## Future wakeup research (not implemented)
 
 The APK can advertise a wake-up packet using FBB0, manufacturer ID
 0x42AA, bytes A1 0D 81 00 followed by six MAC bytes and checksum
 (sum of the ten preceding bytes + 236) modulo 256. Physical effect and
-adapter support unverified. No advertising or writes in this release.
+adapter support unverified. No advertising in this release.
 
 No ambient sensor, percentage curve or other OEM compatibility is confirmed.
